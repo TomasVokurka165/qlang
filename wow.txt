@@ -1,0 +1,66 @@
+// Variables and arithmetic
+var x = 10;
+var y = 4;
+
+print x + y * 2;
+print x % y;
+
+/*
+    Functions are closures, so they can retain access
+    to variables from their enclosing environment.
+*/
+fun makeCounter(start) {
+    var count = start;
+
+    fun next() {
+        count = count + 1;
+        return count;
+    }
+
+    return next;
+}
+
+var counter = makeCounter(10);
+print counter();
+print counter();
+
+// Conditional statements
+if (x > y and y != 0) {
+    print "x is greater";
+} else {
+    print "x is not greater";
+}
+
+// While loops
+var index = 0;
+
+while (index < 3) {
+    print index;
+    index = index + 1;
+}
+
+// For loops
+for (var i = 0; i < 5; i = i + 1) {
+    print i;
+}
+
+// Classes, fields, methods, constructors, and this
+class Person {
+    init(name, age) {
+        this.name = name;
+        this.age = age;
+    }
+
+    birthday() {
+        this.age = this.age + 1;
+    }
+
+    describe() {
+        print this.name;
+        print this.age;
+    }
+}
+
+var person = Person("Ada", 36);
+person.birthday();
+person.describe();
