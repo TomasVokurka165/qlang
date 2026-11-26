@@ -13,6 +13,7 @@ typedef struct ExprArray ExprArray;
 typedef struct Statement Statement;
 typedef union StatementDef StatementDef;
 typedef struct StatementArray StatementArray;
+typedef struct TypeExpr TypeExpr;
 
 struct ExprArray {
     Expr *expressions;
@@ -21,10 +22,10 @@ struct ExprArray {
 };
 
 
-typedef struct {
+struct TypeExpr{
     TokenType baseType;
     ExprArray dimensions;
-} TypeExpr;
+};
 
 typedef enum {
     INT_LIT,
@@ -56,6 +57,7 @@ typedef struct {
     const char *name;
     size_t length;
     Expr *defaultValue;
+    Type *resolvedType;
 } Param;
 
 
@@ -117,11 +119,15 @@ union ExprDef {
 
 struct Expr {
     ExprType type;
+    size_t line;
+    Type *resolvedType;
+    Type *implicitType;
     ExprDef expression;
 };
 
 struct Statement {
     StatementType type;
+    size_t line;
     StatementDef *statement;
 };
 
@@ -151,6 +157,7 @@ union StatementDef {
         size_t length;
         Expr *value;
         TypeExpr var_type;
+        Type *resolvedType;
     } VariableDeclarationStatement;
     
     struct {
@@ -168,6 +175,7 @@ union StatementDef {
         const char *name;
         size_t length;
         TypeExpr returnType;
+        Type *resolvedReturnType;
         ParamArray ParamList;
         StatementArray *body;
     } FunctionDeclarationStatement;

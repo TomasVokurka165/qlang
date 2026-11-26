@@ -23,3 +23,13 @@ int InsertIntoTokenArray(TokenArray *arr, Token token) {
     return 1;
 
 }
+
+
+int TypeComparisonAny(TokenType input, TokenType output[], size_t length_output) {
+    for (size_t i = 0; i < length_output; ++i) {
+        if (input == output[i]) {
+            return 1;
+        }
+    }
+    return 0;
+}

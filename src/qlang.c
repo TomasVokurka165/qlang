@@ -4,6 +4,8 @@
 #include "parser.h"
 #include "astPrint.h"
 #include "ast.h"
+#include "semantics.h"
+#include "codegen.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -30,19 +32,33 @@ int main(int argc, char *argv[]) {
         ErrorArray LexerErrors = Lexer(text, &tokenStream);
 
         if (LexerErrors.length > 0) {
-            PrintErrors(&LexerErrors);
+            PrintErrors(&LexerErrors, text);
         }
 
         print_tokens(&tokenStream);
 
 
         ASTArray resultingArray;
+        printf("parsed");
         ErrorArray ParserErrors = ParserRun(&tokenStream, &resultingArray);
+        printf("parsed");
+        
         if (ParserErrors.length > 0) {
-            printf("errors :(");
+            PrintErrors(&ParserErrors, text);
+            return 0;
+        } else {
+            PrintAST(&resultingArray);
+        }
+
+        
+        ErrorArray SemanticErrors = SemanticRun(&resultingArray);
+        if (SemanticErrors.length > 0) {
+            PrintErrors(&SemanticErrors, text);
+            return 0;
         } else {
             PrintAST(&resultingArray);
         }
         
+        CodegenRun(&resultingArray);
     }
 }

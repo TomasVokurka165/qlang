@@ -1671,8 +1671,6 @@ LLVMTypeRef GetType(Type type, LLVMContextRef context) {
 typedef struct {
     char *name;
     LLVMValueRef function;
-    Type type;
-    ParamArray *params;
 } FunctionStorageIndicator;
 
 

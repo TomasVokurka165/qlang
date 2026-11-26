@@ -61,10 +61,11 @@ ErrorArray Lexer(const char *src, TokenArray *LexerResult) {
 
         if (isblank(src[i]) || src[i] == '\r') {
             i++;
-        } else if ((src[i] == '/' && src[i + 1] == '/')) {
+        } else if ((src[i] == '/') && (src[i + 1] == '*')) {
             i+=2;
             while (src[i] != '\n' && src[i] != '\0') {
                 i ++;
+                continue;
             }
 
         } else if (isdigit(src[i])) {
@@ -109,7 +110,6 @@ ErrorArray Lexer(const char *src, TokenArray *LexerResult) {
             Else, scan through src[i] until the character is not a valid identifier character
             and check the type for any possible keywords.  
             */
-            if (src[i + 1] != '\'') {
 
                 const char *lexeme_start = &src[i];
                 size_t start = i;
@@ -137,16 +137,6 @@ ErrorArray Lexer(const char *src, TokenArray *LexerResult) {
                     tokenArray.length,
                     tokenArray.capacity
                 );
-
-            } else {
-
-                const char *lexeme_start = &src[i];
-
-                Token new = {CHAR_LITERAL, lexeme_start, 1, line};
-                InsertIntoTokenArray(&tokenArray, new);
-
-                i++;
-            }
         } else if (src[i] == '\n') {
             /* Update line */
             line++;
@@ -231,9 +221,23 @@ ErrorArray Lexer(const char *src, TokenArray *LexerResult) {
                     new.lexeme_start = &src[i];
                     new.type = QUOTE;
                     new.line = line;
+                    i++;
 
                     InsertIntoTokenArray(&tokenArray, new);
+                
+                    const char *lexeme_start = &src[i];
+
+                    Token new = {CHAR_LITERAL, lexeme_start, 1, line};
+                    InsertIntoTokenArray(&tokenArray, new);
+
+                    i++;
                     
+                    new.length = 1;
+                    new.lexeme_start = &src[i];
+                    new.type = QUOTE;
+                    new.line = line;
+
+                    InsertIntoTokenArray(&tokenArray, new);
                     break;
 
                 }

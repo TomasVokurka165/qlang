@@ -73,5 +73,6 @@ typedef struct {
 
 
 int InsertIntoTokenArray(TokenArray *, Token);
+int TypeComparisonAny(TokenType, TokenType[], size_t);
 
 #endif

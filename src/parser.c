@@ -18,7 +18,6 @@ static int ParserConsume(Parser *, TokenType , Token *);
 static int ParserArrayLiteral(Parser *, Expr *, ErrorArray *);
 static int ParserIdentifier(Parser *, Expr *, ErrorArray *);
 static int ParserPrimary(Parser *, Expr * , ErrorArray *);
-static int TypeComparisonAny(TokenType, TokenType[], size_t);
 static int ParserOr(Parser *, Expr *, ErrorArray *);
 static int ParserXor(Parser *, Expr *, ErrorArray *);
 static int ParserAnd(Parser *, Expr *, ErrorArray *);
@@ -80,6 +79,9 @@ static int ParserArrayLiteral(Parser *parser, Expr *result, ErrorArray *errorArr
     ParserAdvance(parser, &current);
     ExprArray temp = {0};
     result->type = ARRAY_LIT;
+    result->resolvedType = NULL;
+    result->implicitType = NULL;
+    result->line = current.line;
 
     /* Rewriting code to better check for invalid array literals.*/
     // Valid array literals: [expr (, expr)* ,?];
@@ -189,6 +191,9 @@ static int ParserIdentifier(Parser *parser, Expr *result, ErrorArray *errorArray
         case LPAREN: {
 
             result->type = FUNC_CALL;
+            result->line = current.line;
+            result->resolvedType = NULL;
+            result->implicitType = NULL;
             result->expression.FunctionCall.name = current.lexeme_start;
             result->expression.FunctionCall.length = current.length;
             ParserAdvance(parser, &current);
@@ -266,6 +271,9 @@ static int ParserIdentifier(Parser *parser, Expr *result, ErrorArray *errorArray
         }
         case LBRACKET:{
             result->type = ARRAY_ACCESS;
+            result->resolvedType = NULL;
+            result->line = current.line;
+    result->implicitType = NULL;
             result->expression.ArrayAccess.name = current.lexeme_start;
             result->expression.ArrayAccess.length = current.length;
             ParserAdvance(parser, &current);
@@ -310,6 +318,9 @@ static int ParserIdentifier(Parser *parser, Expr *result, ErrorArray *errorArray
 
         default: {
             result->type = VARIABLE; // Placeholder for variable handling
+            result->line = current.line;
+            result->resolvedType = NULL;
+             result->implicitType = NULL;
             result->expression.Variable.name = current.lexeme_start; // Placeholder for variable name assignment
             result->expression.Variable.length = current.length; // Placeholder for variable length assignment
             return 1;
@@ -328,6 +339,9 @@ static int ParserPrimary(Parser *parser, Expr *result, ErrorArray *errorArray) {
         case INT_LITERAL: {
             ParserAdvance(parser, &current);
             result->type = INT_LIT;
+            result->resolvedType = NULL;
+            result->implicitType = NULL;
+            result->line = current.line;
             result->expression.IntLiteral.start = current.lexeme_start;
             result->expression.IntLiteral.length = current.length;
             return 1;
@@ -335,6 +349,9 @@ static int ParserPrimary(Parser *parser, Expr *result, ErrorArray *errorArray) {
         case FLOAT_LITERAL: {
             ParserAdvance(parser, &current);
             result->type = FLOAT_LIT;
+            result->resolvedType = NULL;
+            result->implicitType = NULL;
+            result->line = current.line;
             result->expression.FloatLiteral.start = current.lexeme_start;
             result->expression.FloatLiteral.length = current.length;
             return 1;
@@ -344,6 +361,9 @@ static int ParserPrimary(Parser *parser, Expr *result, ErrorArray *errorArray) {
             ParserAdvance(parser, &current);
 
             result->type = CHAR_LIT;
+            result->resolvedType = NULL;
+            result->implicitType = NULL;
+            result->line = current.line;
             result->expression.CharacterLiteral.character = *current.lexeme_start;
 
             if (!ParserConsume(parser, QUOTE, &current)) {
@@ -361,6 +381,9 @@ static int ParserPrimary(Parser *parser, Expr *result, ErrorArray *errorArray) {
         case FALSETYPE: {
             ParserAdvance(parser, &current);
             result->type = BOOL_LIT;
+            result->resolvedType = NULL;
+            result->implicitType = NULL;
+            result->line = current.line;
             result->expression.BooleanLiteral.boolean = current.type == TRUETYPE ? 1 : 0;
             return 1;
         }
@@ -402,16 +425,6 @@ static int ParserPrimary(Parser *parser, Expr *result, ErrorArray *errorArray) {
     }
 }
 
-
-/* Precedence Helper Method*/
-static int TypeComparisonAny(TokenType input, TokenType output[], size_t length_output) {
-    for (size_t i = 0; i < length_output; ++i) {
-        if (input == output[i]) {
-            return 1;
-        }
-    }
-    return 0;
-}
 
 
 /* Precedence Hierarchy for Expressions */
@@ -770,6 +783,7 @@ static int ParserVariableDeclaration(Parser *parser, Statement *result, ErrorArr
     statement_def->VariableDeclarationStatement.name = current.lexeme_start;
     statement_def->VariableDeclarationStatement.length = current.length;
 
+
     if(ParserConsume(parser, EQUAL, &current)) {
         
         Expr *value = malloc(sizeof(Expr));
@@ -796,6 +810,7 @@ static int ParserVariableDeclaration(Parser *parser, Statement *result, ErrorArr
         return 0;
     }
 
+    result->line = current.line;
     result->statement = statement_def;
     result->type = VARIABLE_DECLARATION_STATEMENT;
     return 1;
@@ -817,6 +832,8 @@ static int ParserIfStatement(Parser *parser, Statement *result, ErrorArray *erro
         InsertIntoErrorArray(errorArray, error);
         return 0;
     }
+    
+    result->line = current.line;
     statement_def->IfStatement.expression = malloc(sizeof(Expr));
     if (statement_def->IfStatement.expression == NULL) {return 0;}
     if (!ParserExpression(parser, statement_def->IfStatement.expression, errorArray)) {
@@ -971,6 +988,8 @@ static int ParserWhileStatement(Parser *parser, Statement *result, ErrorArray *e
         InsertIntoErrorArray(errorArray, error);
         return 0;
     }
+    
+    result->line = current.line;
     statement_def->WhileLoop.expression = malloc(sizeof(Expr));
     if (statement_def->WhileLoop.expression == NULL) {return 0;}
     if (!ParserExpression(parser, statement_def->WhileLoop.expression, errorArray)) {
@@ -1041,6 +1060,7 @@ static int ParserWhileStatement(Parser *parser, Statement *result, ErrorArray *e
 static int ParserVariableAssignment(Parser *parser, Statement *result, ErrorArray *errorArray) {
     Token current;
     ParserAdvance(parser, &current);
+    result->line = current.line;
     StatementDef *statement_def = malloc(sizeof(StatementDef));
     if (statement_def == NULL) {
         return 0;
@@ -1176,6 +1196,7 @@ static int ParserFunctionDeclaration(Parser *parser, Statement *result, ErrorArr
     statement_def->FunctionDeclarationStatement.name = current.lexeme_start;
     statement_def->FunctionDeclarationStatement.length = current.length;
     
+    result->line = current.line;
     if (!ParserConsume(parser, LPAREN, &current)) {
         Error error;
         error.stage = PARSER_ERROR;
@@ -1427,6 +1448,7 @@ static int ParserStatement(Parser *parser, Statement *result, ErrorArray *errorA
                 return 0;
             }
             result->type = PRINT_STATEMENT; // Placeholder for print statement type
+            result->line = current.line;
             result->statement = statement_def;
             return 1;
         }
@@ -1477,6 +1499,7 @@ static int ParserStatement(Parser *parser, Statement *result, ErrorArray *errorA
             }
             
             result->type = RETURN_STATEMENT; // Placeholder for return statement type
+            result->line = current.line;
             result->statement = statement_def;
             return 1;
         }
@@ -1495,6 +1518,7 @@ static int ParserStatement(Parser *parser, Statement *result, ErrorArray *errorA
 static int ParserFunctionCall(Parser *parser, Statement *result, ErrorArray *errorArray) {
     StatementDef *statement_def = malloc(sizeof(StatementDef)); 
     Expr *temp = malloc(sizeof(Expr));
+    result->line = parser->tokens->tokens[parser->pos].line;
     if(!ParserExpression(parser, temp, errorArray)) {
         return 0;
     }
