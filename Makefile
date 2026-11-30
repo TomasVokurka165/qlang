@@ -19,13 +19,12 @@ OBJECTS := $(patsubst $(SRC_PATH)/%.c,$(OBJ_PATH)/%.o,$(SOURCES))
 all: $(BIN_PATH)/$(TARGET)
 
 $(BIN_PATH)/$(TARGET): $(OBJECTS)
-	@if not exist "$(BIN_PATH)" mkdir "$(BIN_PATH)"
+	@mkdir -p $(BIN_PATH)
 	$(CC) $^ -o $@ $(LLVM_LDFLAGS) $(LLVM_LIBS)
 
 $(OBJ_PATH)/%.o: $(SRC_PATH)/%.c
-	@if not exist "$(OBJ_PATH)" mkdir "$(OBJ_PATH)"
+	@mkdir -p $(OBJ_PATH)
 	$(CC) $(CFLAGS) $(LLVM_CFLAGS) -c $< -o $@
 
 clean:
-	@if exist "$(OBJ_PATH)" rmdir /s /q "$(OBJ_PATH)"
-	@if exist "$(BIN_PATH)\$(TARGET)" del /q "$(BIN_PATH)\$(TARGET)"
+	@rm -rf $(OBJ_PATH) $(BIN_PATH)/$(TARGET)

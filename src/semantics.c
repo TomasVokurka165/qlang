@@ -416,6 +416,13 @@ static int AnalyseExpression(SemanticContext *context, Expr *expr, ErrorArray *e
 
                 currentType = currentType->array.elementType;
             }
+            printf(
+                "SEM: sym=%p returnType=%p kind=%d primitive=%d\n",
+                (void *)sym,
+                (void *)&sym->FunctionSymbol.returnType,
+                sym->FunctionSymbol.returnType.type,
+                sym->FunctionSymbol.returnType.primitive
+            );
             expr->resolvedType = currentType;
             return 1;
         }

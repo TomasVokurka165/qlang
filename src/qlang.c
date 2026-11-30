@@ -53,6 +53,7 @@ int main(int argc, char *argv[]) {
         
         ErrorArray SemanticErrors = SemanticRun(&resultingArray);
         if (SemanticErrors.length > 0) {
+            printf("bruhf");
             PrintErrors(&SemanticErrors, text);
             return 0;
         } else {
