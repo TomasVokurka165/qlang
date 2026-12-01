@@ -232,6 +232,11 @@ static LLVMValueRef GenerateImplicitCast(Codegen *codegen, LLVMValueRef value, T
 
 
 static LLVMValueRef GenerateExpression(Codegen *codegen, Expr *expression) {
+    printf(
+    "    GEN EXPR ptr=%p type=%d line=%zu\n",
+        (void *)expression,
+        expression->type, expression->line
+    );
     LLVMValueRef varconst = NULL;
     switch (expression->type) {
         case INT_LIT: {
@@ -428,23 +433,31 @@ static LLVMValueRef GenerateExpression(Codegen *codegen, Expr *expression) {
             break;
         }
         case FUNC_CALL: {
+            printf("DOING FUNCTION CALL\n");
             char *name = StringFromSlice(expression->expression.FunctionCall.name, expression->expression.FunctionCall.length);
+            printf("GOT STRING\n");
 
             FunctionStorageIndicator *functionPointer = LookupFuncStorage(codegen->FunctionArray, name);
             size_t len = expression->expression.FunctionCall.params.length;
             LLVMValueRef params[len];
+            printf("DOING FUNCTION CALL\n");
             for (size_t i = 0; i < len; i++) {
+            printf("GENERATING PARAM %llu\n", i);
+            printf("EXPRESSION TYPE: %d\n", expression->expression.FunctionCall.params.expressions[i].type);
                 params[i] = GenerateExpression(codegen, &expression->expression.FunctionCall.params.expressions[i]);
             }
+            printf("FINISHED PARAMS\n");
             varconst = LLVMBuildCall2(codegen->builder, functionPointer->functionType, functionPointer->function, params, len, name);
+            printf("BYE\n");
             break;
         }
     }
-
+    printf("GOT PAST MAIN \n");
     if (varconst == NULL) {
         return NULL;
     }
-
+    printf("GOT PAST MAIN \n");
+  
     char *beforeType =
     LLVMPrintTypeToString(LLVMTypeOf(varconst));
 
@@ -466,6 +479,12 @@ static LLVMValueRef GenerateExpression(Codegen *codegen, Expr *expression) {
 }
 
 static int GenerateStatement(Codegen *codegen, Statement *statement) {
+    printf(
+    "GEN STMT ptr=%p type=%d line=%zu\n",
+        (void *)statement,
+        statement->type,
+        statement->line
+    );
     switch (statement->type) {
         case VARIABLE_DECLARATION_STATEMENT: {
             printf("1: starting var declaration\n");
@@ -529,7 +548,7 @@ static int GenerateStatement(Codegen *codegen, Statement *statement) {
         }
         case IF_STATEMENT: {
             //Generate New scope
-
+            bool endExists;
             CodegenScope BodystatementScope;
             VariableStorageArr varStorage = {0};
             BodystatementScope.parent = codegen->CurrentScope;
@@ -548,17 +567,25 @@ static int GenerateStatement(Codegen *codegen, Statement *statement) {
                 LLVMBuildCondBr(codegen->builder, condition, body, elsebody);
             } else {
                 LLVMBuildCondBr(codegen->builder, condition, body, end);
+                endExists = true;
 
             }
 
             LLVMPositionBuilderAtEnd(codegen->builder, body);
 
-            for (size_t i = 0; i < statement->statement->IfStatement.body->length; i++) {
-                GenerateStatement(codegen, &statement->statement->IfStatement.body->statements[i]);
+            for (size_t i = 0; i < statement->statement->IfStatement.body->length; i++) { 
+                LLVMBasicBlockRef block = LLVMGetInsertBlock(codegen->builder);
+
+                    if (LLVMGetBasicBlockTerminator(block) != NULL) {
+                        break;
+                    }
+
+                    GenerateStatement(codegen, &statement->statement->IfStatement.body->statements[i]);
             }
             LLVMBasicBlockRef currentBlock = LLVMGetInsertBlock(codegen->builder);
             if (LLVMGetBasicBlockTerminator(currentBlock) == NULL) {
                 LLVMBuildBr(codegen->builder, end);
+                endExists = true;
             }
             codegen->CurrentScope = currentScope;
             if (statement->statement->IfStatement.elsebody != NULL) {
@@ -574,16 +601,30 @@ static int GenerateStatement(Codegen *codegen, Statement *statement) {
 
                 LLVMPositionBuilderAtEnd(codegen->builder, elsebody);
                 for (size_t i = 0; i < statement->statement->IfStatement.elsebody->length; i++) {
+                    LLVMBasicBlockRef block = LLVMGetInsertBlock(codegen->builder);
+
+                    if (LLVMGetBasicBlockTerminator(block) != NULL) {
+                        break;
+                    }
+
                     GenerateStatement(codegen, &statement->statement->IfStatement.elsebody->statements[i]);
                 }
                 
                 currentBlock = LLVMGetInsertBlock(codegen->builder);
                 if (LLVMGetBasicBlockTerminator(currentBlock) == NULL) {
                     LLVMBuildBr(codegen->builder, end);
+                    endExists = true;
                 }
                 codegen->CurrentScope = currentScope;
             }
-            LLVMPositionBuilderAtEnd(codegen->builder, end);
+            
+            if (endExists) {
+                LLVMPositionBuilderAtEnd(codegen->builder, end);
+
+            } else {
+
+                LLVMDeleteBasicBlock(end);
+            }
             codegen->CurrentScope = currentScope;
             return 1;
         }
@@ -682,6 +723,16 @@ static int GenerateStatement(Codegen *codegen, Statement *statement) {
             LLVMTypeRef returnType = LLVMVoidTypeInContext(codegen->context);
             LLVMValueRef printf_func;
             LLVMTypeRef params[1];
+
+            if (type == NULL) {
+    printf("PRINT ERROR: NULL type\n");
+    break;
+}
+
+if (type->type != PRIMITIVE) {
+    printf("PRINT ERROR: expected primitive, got type kind %d\n", type->type);
+    break;
+}
             switch (type->primitive) {
 
                 case SIGNED_INT:{
@@ -724,12 +775,18 @@ static int GenerateStatement(Codegen *codegen, Statement *statement) {
                     params[0] = (LLVMTypeRef){LLVMInt1TypeInContext(codegen->context)};
                     break;
                 }
+                default: {
+                    printf("CODEGEN ERROR!!! MISSING PARAM SMH %d\n", type->primitive);
+                    return 0;
+                }
             }
             LLVMTypeRef funcType = LLVMFunctionType(returnType, params, 1, 0);
             LLVMBuildCall2(codegen->builder, funcType, printf_func, (LLVMValueRef[]){expression}, 1, "");
+            break;
         }
         case EXPRESSION_CALL: {
             GenerateExpression(codegen, statement->statement->ExpressionStatement.expression);
+            printf("FINISHED FULLY WITH EPXRESSION \n");
             return 1;
         }
     }
@@ -757,9 +814,11 @@ static int GenerateFunctions(Codegen *codegen, Statement *statement) {
 
 
 int EmitObjectFile(Codegen *codegen, char *filename) {
+    printf("EMITTING CODE :3\n");
     LLVMInitializeNativeTarget();
     LLVMInitializeNativeAsmPrinter();
     LLVMInitializeNativeAsmParser();
+    printf("EMITTING CODE :3\n");
 
     char *triple = LLVMGetDefaultTargetTriple();
 
@@ -771,6 +830,7 @@ int EmitObjectFile(Codegen *codegen, char *filename) {
         LLVMDisposeMessage(error);
     }
 
+    printf("EMITTING CODE :3\n");
     LLVMTargetMachineRef targetMachine = LLVMCreateTargetMachine(target, triple, "generic", "", LLVMCodeGenLevelDefault, LLVMRelocDefault, LLVMCodeModelDefault);
     LLVMSetTarget(codegen->module, triple);
 
@@ -778,13 +838,16 @@ int EmitObjectFile(Codegen *codegen, char *filename) {
     char *layoutString = LLVMCopyStringRepOfTargetData(dataLayout);
     LLVMSetDataLayout(codegen->module, layoutString);
 
+    printf("EMITTING CODE :3\n");
     if (LLVMTargetMachineEmitToFile(targetMachine, codegen->module, "resultobj/output.o", LLVMObjectFile, &error)) {
         printf("%s", error);
-        LLVMDisposeMessage(error);
+        return 0;
     }
     if (error != NULL) {
         LLVMDisposeMessage(error);        // only if error is non-NULL
+        return 0;
     }
+    printf("EMITTING CODE :3\n");
     LLVMDisposeMessage(layoutString);
     LLVMDisposeMessage(triple);
 
@@ -792,6 +855,7 @@ int EmitObjectFile(Codegen *codegen, char *filename) {
     LLVMDisposeTargetMachine(targetMachine);
 
     system("gcc resultobj/output.o resultobj/runtime.o -o resultbin/output.exe");
+    return 1;
 }
 
 int CodegenRun(ASTArray *ast) {
@@ -862,11 +926,17 @@ int CodegenRun(ASTArray *ast) {
 
     for (int i = 0; i < ast->length; i++) {
         Statement current = ast->nodes[i];
-        GenerateStatement(&codegen, &current);
+        if (!GenerateStatement(&codegen, &current)) {
+            printf("ERROR!");
+            return 0;
+        }
 
     }
+    printf("Finished generating everything lol");
     LLVMBuildRet(builder, LLVMConstInt(LLVMInt32TypeInContext(context), 0, 0));
+    printf("Finishing everything return\n");
     EmitObjectFile(&codegen, "hello");
+    printf("Finishing everything return\n");
     LLVMDumpModule(module);
     return 1;
 }

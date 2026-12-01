@@ -234,10 +234,7 @@ fn int main() {
     print(classify(weightedMatrix(matrix)));
     print('|');
 
-    print(validateMatrix([
-        [1, 2, 3],
-        [4, 5, 6]
-    ]));
+    
     print('|');
 
     bool logicalResult =
